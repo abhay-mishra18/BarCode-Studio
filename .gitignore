@@ -24,3 +24,10 @@ Thumbs.db
 *.log
 *.tmp
 instance/
+
+
+# Environment & secrets
+.env
+.env.*
+*.key
+*.pem
