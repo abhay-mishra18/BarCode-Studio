@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BarCode Studio — Precision Barcode Generator</title>
+  <title>BarCode Studio — 1D &amp; 2D Barcode Platform</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -28,7 +28,7 @@
         </div>
         <div>
           <span class="brand-name">BarCode Studio</span>
-          <span class="brand-tag">Vector &amp; Print Generator</span>
+          <span class="brand-tag">1D &amp; 2D Barcode Platform</span>
         </div>
       </div>
 
@@ -45,267 +45,799 @@
   </header>
 
   <main class="studio-shell">
-    <div class="studio-grid">
-      <!-- Left Column: Controls -->
-      <section class="controls-column" aria-label="Barcode Configuration">
-        <!-- Symbology & Data Card -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h1 class="card-title">Symbology &amp; Data</h1>
-              <p class="card-subtitle">Select a standard and enter the payload to encode.</p>
-            </div>
-          </div>
+    <!-- Primary Navigation: Unified 50/50 Glass Capsule Switcher -->
+    <div class="studio-switcher-bar">
+      <div
+        class="glass-capsule"
+        id="studioCapsule"
+        role="tablist"
+        aria-label="Primary Studio Switcher"
+        data-active="1d"
+      >
+        <span class="capsule-indicator" aria-hidden="true"></span>
+        <button
+          type="button"
+          role="tab"
+          id="tab1DStudio"
+          class="capsule-half active"
+          data-studio="1d"
+          aria-selected="true"
+          aria-controls="studio1DPanel"
+        >
+          <svg class="capsule-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="2" y="5" width="2" height="14" rx="0.5" fill="currentColor" />
+            <rect x="6" y="5" width="1.2" height="14" rx="0.4" fill="currentColor" />
+            <rect x="9" y="5" width="2.5" height="14" rx="0.5" fill="currentColor" />
+            <rect x="13.5" y="5" width="1.3" height="14" rx="0.4" fill="currentColor" />
+            <rect x="17" y="5" width="2" height="14" rx="0.5" fill="currentColor" />
+            <rect x="20.5" y="5" width="1.5" height="14" rx="0.4" fill="currentColor" />
+          </svg>
+          <span class="capsule-label">1D Studio</span>
+        </button>
 
-          <div class="standard-tabs" role="tablist" aria-label="Barcode Standards">
-            {% for key, std in standards.items() %}
-            <button
-              type="button"
-              role="tab"
-              class="standard-tab {% if key == 'code128' %}active{% endif %}"
-              data-standard="{{ key }}"
-              aria-selected="{{ 'true' if key == 'code128' else 'false' }}"
-            >
-              {{ std.name }}
-            </button>
-            {% endfor %}
-          </div>
+        <button
+          type="button"
+          role="tab"
+          id="tab2DStudio"
+          class="capsule-half"
+          data-studio="2d"
+          aria-selected="false"
+          aria-controls="studio2DPanel"
+        >
+          <svg class="capsule-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.2" />
+            <rect x="14" y="3" width="7" height="7" rx="1.2" />
+            <rect x="3" y="14" width="7" height="7" rx="1.2" />
+            <path d="M14 14h3v3h-3zM19 14h2v2M14 19h2v2M18 18h3v3h-3z" />
+          </svg>
+          <span class="capsule-label">2D Studio</span>
+        </button>
+      </div>
 
-          <div class="classification-banner" id="classificationBanner">
-            <div class="classification-row">
-              <span class="badge badge-neutral" id="classificationBadge">Ordinary Encoded Data</span>
-              <span class="standard-summary" id="standardSummary"></span>
-            </div>
-            <p class="gs1-notice" id="gs1Notice"></p>
-          </div>
+      <!-- Contextual Sub-Navigation -->
+      <div class="subnav-row" id="subnav1D" role="tablist" aria-label="1D Studio Tools">
+        <button type="button" role="tab" class="subnav-pill active" data-view="1d-single" aria-selected="true">
+          Single Barcode
+        </button>
+        <button type="button" role="tab" class="subnav-pill" data-view="1d-bulk" aria-selected="false">
+          Bulk CSV Generator
+        </button>
+        <button type="button" role="tab" class="subnav-pill" data-view="1d-labels" aria-selected="false">
+          Printable Label Sheet
+        </button>
+      </div>
 
-          <div class="field-group">
-            <div class="field-label-row">
-              <label for="barcodeDataInput" class="field-label">Barcode Payload</label>
-              <button type="button" class="link-btn" id="useExampleBtn">Use Example</button>
-            </div>
-            <div class="input-wrapper">
-              <input
-                type="text"
-                id="barcodeDataInput"
-                class="text-input mono-input"
-                value="BCS-2026-0042"
-                placeholder="Enter value to encode..."
-                autocomplete="off"
-                spellcheck="false"
-              />
-              <span class="char-counter" id="charCounter">13 chars</span>
-            </div>
-            <p class="field-hint" id="inputHint"></p>
-            <div class="field-error" id="dataError" role="alert" hidden></div>
-          </div>
+      <div class="subnav-row" id="subnav2D" role="tablist" aria-label="2D Studio Tools" hidden>
+        <button type="button" role="tab" class="subnav-pill active" data-view="2d-generator" aria-selected="true">
+          QR Code Generator
+        </button>
+        <button type="button" role="tab" class="subnav-pill" data-view="2d-scanner" aria-selected="false">
+          QR Code Scanner
+        </button>
+      </div>
+    </div>
 
-          <div class="toggle-row" id="checksumToggleRow" hidden>
-            <div>
-              <span class="toggle-label">Append Modulo-43 Checksum</span>
-              <span class="toggle-desc">Optional error-detection character for Code 39</span>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="addChecksumInput" />
-              <span class="slider-switch"></span>
-            </label>
-          </div>
-
-          <div class="primary-action-row">
-            <button type="button" class="btn btn-primary btn-full" id="generateBtn">
-              Generate Barcode
-            </button>
-          </div>
-        </div>
-
-        <!-- Customization Card -->
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Appearance &amp; Dimensions</h2>
-              <p class="card-subtitle">Customize colors, bar geometry, and print resolution.</p>
-            </div>
-            <span class="contrast-pill" id="contrastBadge" title="WCAG contrast ratio between bars and background">
-              Contrast: 17.4:1
-            </span>
-          </div>
-
-          <div class="color-grid">
-            <div class="field-group">
-              <label for="fgHexInput" class="field-label">Bar Color (Foreground)</label>
-              <div class="color-control">
-                <input type="color" id="fgColorPicker" value="{{ defaults.foreground }}" aria-label="Foreground color picker" />
-                <input type="text" id="fgHexInput" class="text-input mono-input" value="{{ defaults.foreground }}" maxlength="7" />
+    <!-- ========================================================= -->
+    <!-- 1D STUDIO PANEL                                           -->
+    <!-- ========================================================= -->
+    <div id="studio1DPanel" class="studio-panel active">
+      <!-- 1D VIEW 1: Single Barcode Generator (Preserved) -->
+      <div id="view-1d-single" class="studio-view active">
+        <div class="studio-grid">
+          <section class="controls-column" aria-label="Barcode Configuration">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h1 class="card-title">Symbology &amp; Data</h1>
+                  <p class="card-subtitle">Select a 1D standard and enter the payload to encode.</p>
+                </div>
               </div>
-            </div>
 
-            <div class="field-group">
-              <label for="bgHexInput" class="field-label">Background Color</label>
-              <div class="color-control">
-                <input type="color" id="bgColorPicker" value="{{ defaults.background }}" aria-label="Background color picker" />
-                <input type="text" id="bgHexInput" class="text-input mono-input" value="{{ defaults.background }}" maxlength="7" />
+              <div class="standard-tabs" role="tablist" aria-label="Barcode Standards">
+                {% for key, std in standards.items() %}
+                <button
+                  type="button"
+                  role="tab"
+                  class="standard-tab {% if key == 'code128' %}active{% endif %}"
+                  data-standard="{{ key }}"
+                  aria-selected="{{ 'true' if key == 'code128' else 'false' }}"
+                >
+                  {{ std.name }}
+                </button>
+                {% endfor %}
               </div>
-            </div>
-          </div>
 
-          <div class="preset-row">
-            <span class="preset-label">Presets:</span>
-            <button type="button" class="preset-chip" data-fg="#0F172A" data-bg="#FFFFFF">Classic Ink</button>
-            <button type="button" class="preset-chip" data-fg="#1E3A8A" data-bg="#FFFFFF">Deep Navy</button>
-            <button type="button" class="preset-chip" data-fg="#064E3B" data-bg="#ECFDF5">Mint Studio</button>
-            <button type="button" class="preset-chip" data-fg="#FFFFFF" data-bg="#0F172A">Inverted Dark</button>
-          </div>
-
-          <div class="sliders-grid">
-            <div class="slider-field">
-              <div class="slider-header">
-                <label for="moduleWidthInput" class="field-label">Bar Width</label>
-                <span class="slider-value mono-text" id="moduleWidthVal">{{ defaults.module_width }} mm</span>
+              <div class="classification-banner" id="classificationBanner">
+                <div class="classification-row">
+                  <span class="badge badge-neutral" id="classificationBadge">Ordinary Encoded Data</span>
+                  <span class="standard-summary" id="standardSummary"></span>
+                </div>
+                <p class="gs1-notice" id="gs1Notice"></p>
               </div>
-              <input type="range" id="moduleWidthInput" min="0.20" max="0.80" step="0.01" value="{{ defaults.module_width }}" />
-            </div>
 
-            <div class="slider-field">
-              <div class="slider-header">
-                <label for="moduleHeightInput" class="field-label">Bar Height</label>
-                <span class="slider-value mono-text" id="moduleHeightVal">{{ defaults.module_height }} mm</span>
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label for="barcodeDataInput" class="field-label">Barcode Payload</label>
+                  <button type="button" class="link-btn" id="useExampleBtn">Use Example</button>
+                </div>
+                <div class="input-wrapper">
+                  <input
+                    type="text"
+                    id="barcodeDataInput"
+                    class="text-input mono-input"
+                    value="BCS-2026-0042"
+                    placeholder="Enter value to encode..."
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <span class="char-counter" id="charCounter">13 chars</span>
+                </div>
+                <p class="field-hint" id="inputHint"></p>
+                <div class="field-error" id="dataError" role="alert" hidden></div>
               </div>
-              <input type="range" id="moduleHeightInput" min="5" max="40" step="0.5" value="{{ defaults.module_height }}" />
-            </div>
 
-            <div class="slider-field">
-              <div class="slider-header">
-                <label for="quietZoneInput" class="field-label">Quiet Zone</label>
-                <span class="slider-value mono-text" id="quietZoneVal">{{ defaults.quiet_zone }} mm</span>
+              <div class="toggle-row" id="checksumToggleRow" hidden>
+                <div>
+                  <span class="toggle-label">Append Modulo-43 Checksum</span>
+                  <span class="toggle-desc">Optional error-detection character for Code 39</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="addChecksumInput" />
+                  <span class="slider-switch"></span>
+                </label>
               </div>
-              <input type="range" id="quietZoneInput" min="1" max="15" step="0.5" value="{{ defaults.quiet_zone }}" />
-            </div>
 
-            <div class="slider-field">
-              <div class="slider-header">
-                <label for="fontSizeInput" class="field-label">Label Font Size</label>
-                <span class="slider-value mono-text" id="fontSizeVal">{{ defaults.font_size }} pt</span>
-              </div>
-              <input type="range" id="fontSizeInput" min="6" max="20" step="1" value="{{ defaults.font_size }}" />
-            </div>
-
-            <div class="slider-field">
-              <div class="slider-header">
-                <label for="textDistanceInput" class="field-label">Label Spacing</label>
-                <span class="slider-value mono-text" id="textDistanceVal">{{ defaults.text_distance }} mm</span>
-              </div>
-              <input type="range" id="textDistanceInput" min="1" max="12" step="0.5" value="{{ defaults.text_distance }}" />
-            </div>
-
-            <div class="slider-field">
-              <div class="slider-header">
-                <label for="dpiSelect" class="field-label">Export Resolution</label>
-              </div>
-              <select id="dpiSelect" class="select-input">
-                <option value="150">150 DPI (Web / Screen)</option>
-                <option value="300" selected>300 DPI (Standard Print)</option>
-                <option value="600">600 DPI (High-Res Label)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="toggle-row">
-            <div>
-              <span class="toggle-label">Show Human-Readable Text</span>
-              <span class="toggle-desc">Display encoded characters beneath the bars</span>
-            </div>
-            <label class="switch">
-              <input type="checkbox" id="showTextInput" checked />
-              <span class="slider-switch"></span>
-            </label>
-          </div>
-        </div>
-      </section>
-
-      <!-- Right Column: Preview, Exports & History -->
-      <section class="preview-column" aria-label="Barcode Preview and Export">
-        <div class="card preview-card">
-          <div class="preview-header">
-            <div class="preview-meta">
-              <span class="preview-standard" id="previewStandardName">Code 128</span>
-              <div class="preview-value-row">
-                <code class="preview-value" id="previewNormalizedValue">BCS-2026-0042</code>
-                <button type="button" class="btn btn-ghost btn-xs" id="copyValueBtn" title="Copy encoded value">
-                  Copy
+              <div class="primary-action-row">
+                <button type="button" class="btn btn-primary btn-full" id="generateBtn">
+                  Generate Barcode
                 </button>
               </div>
             </div>
-            <div class="check-digit-chip" id="checkDigitChip" hidden>
-              Check Digit: <strong id="checkDigitValue"></strong>
-            </div>
-          </div>
 
-          <div class="contrast-warning" id="contrastWarning" hidden>
-            Low bar-to-background contrast detected. Most optical scanners require high contrast (at least 4.5:1) for reliable reads.
-          </div>
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Appearance &amp; Dimensions</h2>
+                  <p class="card-subtitle">Customize colors, bar geometry, and print resolution.</p>
+                </div>
+                <span class="contrast-pill" id="contrastBadge" title="WCAG contrast ratio between bars and background">
+                  Contrast: 17.4:1
+                </span>
+              </div>
 
-          <div class="preview-stage" id="previewStage">
-            <div class="preview-canvas" id="previewCanvas" aria-live="polite">
-              <!-- Live SVG injected here -->
-            </div>
-            <div class="preview-empty" id="previewEmpty" hidden>
-              <p>Enter valid data to preview your barcode.</p>
-            </div>
-          </div>
+              <div class="color-grid">
+                <div class="field-group">
+                  <label for="fgHexInput" class="field-label">Bar Color (Foreground)</label>
+                  <div class="color-control">
+                    <input type="color" id="fgColorPicker" value="{{ defaults.foreground }}" aria-label="Foreground color picker" />
+                    <input type="text" id="fgHexInput" class="text-input mono-input" value="{{ defaults.foreground }}" maxlength="7" />
+                  </div>
+                </div>
 
-          <div class="export-bar">
-            <span class="export-label">Export</span>
-            <div class="export-actions">
-              <button type="button" class="btn btn-secondary export-btn" data-format="png">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="7 10 12 15 17 10" />
-                  <line x1="12" y1="15" x2="12" y2="3" />
-                </svg>
-                PNG
-              </button>
-              <button type="button" class="btn btn-secondary export-btn" data-format="svg">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="7 10 12 15 17 10" />
-                  <line x1="12" y1="15" x2="12" y2="3" />
-                </svg>
-                SVG
-              </button>
-              <button type="button" class="btn btn-primary export-btn" data-format="pdf">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                  <line x1="12" y1="18" x2="12" y2="12" />
-                  <polyline points="9 15 12 18 15 15" />
-                </svg>
-                PDF
-              </button>
+                <div class="field-group">
+                  <label for="bgHexInput" class="field-label">Background Color</label>
+                  <div class="color-control">
+                    <input type="color" id="bgColorPicker" value="{{ defaults.background }}" aria-label="Background color picker" />
+                    <input type="text" id="bgHexInput" class="text-input mono-input" value="{{ defaults.background }}" maxlength="7" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="preset-row">
+                <span class="preset-label">Presets:</span>
+                <button type="button" class="preset-chip" data-fg="#0F172A" data-bg="#FFFFFF">Classic Ink</button>
+                <button type="button" class="preset-chip" data-fg="#1E3A8A" data-bg="#FFFFFF">Deep Navy</button>
+                <button type="button" class="preset-chip" data-fg="#064E3B" data-bg="#ECFDF5">Mint Studio</button>
+                <button type="button" class="preset-chip" data-fg="#FFFFFF" data-bg="#0F172A">Inverted Dark</button>
+              </div>
+
+              <div class="sliders-grid">
+                <div class="slider-field">
+                  <div class="slider-header">
+                    <label for="moduleWidthInput" class="field-label">Bar Width</label>
+                    <span class="slider-value mono-text" id="moduleWidthVal">{{ defaults.module_width }} mm</span>
+                  </div>
+                  <input type="range" id="moduleWidthInput" min="0.20" max="0.80" step="0.01" value="{{ defaults.module_width }}" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-header">
+                    <label for="moduleHeightInput" class="field-label">Bar Height</label>
+                    <span class="slider-value mono-text" id="moduleHeightVal">{{ defaults.module_height }} mm</span>
+                  </div>
+                  <input type="range" id="moduleHeightInput" min="5" max="40" step="0.5" value="{{ defaults.module_height }}" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-header">
+                    <label for="quietZoneInput" class="field-label">Quiet Zone</label>
+                    <span class="slider-value mono-text" id="quietZoneVal">{{ defaults.quiet_zone }} mm</span>
+                  </div>
+                  <input type="range" id="quietZoneInput" min="1" max="15" step="0.5" value="{{ defaults.quiet_zone }}" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-header">
+                    <label for="fontSizeInput" class="field-label">Label Font Size</label>
+                    <span class="slider-value mono-text" id="fontSizeVal">{{ defaults.font_size }} pt</span>
+                  </div>
+                  <input type="range" id="fontSizeInput" min="6" max="20" step="1" value="{{ defaults.font_size }}" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-header">
+                    <label for="textDistanceInput" class="field-label">Label Spacing</label>
+                    <span class="slider-value mono-text" id="textDistanceVal">{{ defaults.text_distance }} mm</span>
+                  </div>
+                  <input type="range" id="textDistanceInput" min="1" max="12" step="0.5" value="{{ defaults.text_distance }}" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-header">
+                    <label for="dpiSelect" class="field-label">Export Resolution</label>
+                  </div>
+                  <select id="dpiSelect" class="select-input">
+                    <option value="150">150 DPI (Web / Screen)</option>
+                    <option value="300" selected>300 DPI (Standard Print)</option>
+                    <option value="600">600 DPI (High-Res Label)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <span class="toggle-label">Show Human-Readable Text</span>
+                  <span class="toggle-desc">Display encoded characters beneath the bars</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="showTextInput" checked />
+                  <span class="slider-switch"></span>
+                </label>
+              </div>
             </div>
-          </div>
+          </section>
+
+          <section class="preview-column" aria-label="Barcode Preview and Export">
+            <div class="card preview-card">
+              <div class="preview-header">
+                <div class="preview-meta">
+                  <span class="preview-standard" id="previewStandardName">Code 128</span>
+                  <div class="preview-value-row">
+                    <code class="preview-value" id="previewNormalizedValue">BCS-2026-0042</code>
+                    <button type="button" class="btn btn-ghost btn-xs" id="copyValueBtn" title="Copy encoded value">
+                      Copy
+                    </button>
+                  </div>
+                </div>
+                <div class="check-digit-chip" id="checkDigitChip" hidden>
+                  Check Digit: <strong id="checkDigitValue"></strong>
+                </div>
+              </div>
+
+              <div class="contrast-warning" id="contrastWarning" hidden>
+                Low bar-to-background contrast detected. Most optical scanners require high contrast (at least 4.5:1) for reliable reads.
+              </div>
+
+              <div class="preview-stage" id="previewStage">
+                <div class="preview-canvas" id="previewCanvas" aria-live="polite"></div>
+                <div class="preview-empty" id="previewEmpty" hidden>
+                  <p>Enter valid data to preview your barcode.</p>
+                </div>
+              </div>
+
+              <div class="export-bar">
+                <span class="export-label">Export</span>
+                <div class="export-actions">
+                  <button type="button" class="btn btn-secondary export-btn" data-format="png">PNG</button>
+                  <button type="button" class="btn btn-secondary export-btn" data-format="svg">SVG</button>
+                  <button type="button" class="btn btn-primary export-btn" data-format="pdf">PDF</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card history-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Recent History</h2>
+                  <p class="card-subtitle">Click any item to restore its data and styling.</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-xs" id="clearHistoryBtn">Clear</button>
+              </div>
+              <div class="history-list" id="historyList">
+                <div class="history-empty">No barcodes generated in this session yet.</div>
+              </div>
+            </div>
+          </section>
         </div>
+      </div>
 
-        <!-- Generation History Card -->
-        <div class="card history-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Recent History</h2>
-              <p class="card-subtitle">Click any item to restore its data and styling.</p>
+      <!-- 1D VIEW 2: Bulk CSV Barcode Generator -->
+      <div id="view-1d-bulk" class="studio-view" hidden>
+        <div class="studio-grid">
+          <section class="controls-column">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Bulk CSV Barcode Generator</h2>
+                  <p class="card-subtitle">Upload a CSV file, map the payload column, validate every row, and export a ZIP archive.</p>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label for="bulkCsvInput" class="field-label">Upload CSV File</label>
+                  <button type="button" class="link-btn" id="loadSampleCsvBtn">Load Sample CSV</button>
+                </div>
+                <label class="dropzone" for="bulkCsvInput" id="bulkDropzone">
+                  <input type="file" id="bulkCsvInput" accept=".csv,text/csv" hidden />
+                  <span class="dropzone-title" id="bulkFileName">Choose a .csv file or drag &amp; drop</span>
+                  <span class="dropzone-hint">UTF-8 CSV with header row (up to 500 records)</span>
+                </label>
+              </div>
+
+              <div class="color-grid">
+                <div class="field-group">
+                  <label for="bulkColumnSelect" class="field-label">Payload Column</label>
+                  <select id="bulkColumnSelect" class="select-input" disabled>
+                    <option value="">Upload CSV first...</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="bulkStandardSelect" class="field-label">Barcode Format</label>
+                  <select id="bulkStandardSelect" class="select-input">
+                    {% for key, std in standards.items() %}
+                    <option value="{{ key }}">{{ std.name }}</option>
+                    {% endfor %}
+                    <option value="qr">QR Code (2D)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="bulkFormatSelect" class="field-label">ZIP Output Format</label>
+                <select id="bulkFormatSelect" class="select-input">
+                  <option value="png">PNG Images (300 DPI)</option>
+                  <option value="svg">SVG Vector Files</option>
+                </select>
+              </div>
+
+              <div class="field-error" id="bulkError" role="alert" hidden></div>
+
+              <div class="bulk-actions-row">
+                <button type="button" class="btn btn-secondary" id="bulkValidateBtn" disabled>
+                  Validate Records
+                </button>
+                <button type="button" class="btn btn-primary" id="bulkDownloadBtn" disabled>
+                  Download ZIP Archive
+                </button>
+              </div>
             </div>
-            <button type="button" class="btn btn-ghost btn-xs" id="clearHistoryBtn">Clear</button>
-          </div>
+          </section>
 
-          <div class="history-list" id="historyList">
-            <div class="history-empty">No barcodes generated in this session yet.</div>
-          </div>
+          <section class="preview-column">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Validation Summary</h2>
+                  <p class="card-subtitle">Every record is validated independently before export.</p>
+                </div>
+              </div>
+
+              <div class="bulk-stats" id="bulkStats" hidden>
+                <div class="stat-box">
+                  <span class="stat-label">Total Rows</span>
+                  <strong class="stat-value" id="bulkTotalCount">0</strong>
+                </div>
+                <div class="stat-box stat-ok">
+                  <span class="stat-label">Valid</span>
+                  <strong class="stat-value" id="bulkValidCount">0</strong>
+                </div>
+                <div class="stat-box stat-err">
+                  <span class="stat-label">Errors</span>
+                  <strong class="stat-value" id="bulkErrorCount">0</strong>
+                </div>
+              </div>
+
+              <div class="bulk-table-wrap" id="bulkResultsWrap">
+                <div class="history-empty">Upload a CSV and click <strong>Validate Records</strong> to inspect each row.</div>
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
+
+      <!-- 1D VIEW 3: Printable A4 Label Sheet Designer -->
+      <div id="view-1d-labels" class="studio-view" hidden>
+        <div class="studio-grid">
+          <section class="controls-column">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Printable Label Sheet Designer</h2>
+                  <p class="card-subtitle">Design A4 PDF sheets with multiple barcodes and preserved quiet zones.</p>
+                </div>
+              </div>
+
+              <div class="color-grid">
+                <div class="field-group">
+                  <label for="labelLayoutSelect" class="field-label">A4 Grid Layout</label>
+                  <select id="labelLayoutSelect" class="select-input">
+                    {% for key, layout in label_layouts.items() %}
+                    <option value="{{ key }}" {% if key == '3x7' %}selected{% endif %}>{{ layout.name }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="labelStandardSelect" class="field-label">Default Format</label>
+                  <select id="labelStandardSelect" class="select-input">
+                    {% for key, std in standards.items() %}
+                    <option value="{{ key }}">{{ std.name }}</option>
+                    {% endfor %}
+                    <option value="qr">QR Code (2D)</option>
+                  </select>
+                </div>
+              </div>
+              <p class="field-hint" id="labelLayoutDesc">{{ label_layouts['3x7'].description }}</p>
+
+              <div class="label-items-header">
+                <span class="field-label">Label Items</span>
+                <button type="button" class="link-btn" id="addLabelItemBtn">+ Add Row</button>
+              </div>
+              <div class="label-items-list" id="labelItemsList"></div>
+
+              <div class="toggle-row">
+                <div>
+                  <span class="toggle-label">Show Product Title</span>
+                  <span class="toggle-desc">Print optional product name above each barcode</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="labelShowTitle" checked />
+                  <span class="slider-switch"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <span class="toggle-label">Show Encoded Value</span>
+                  <span class="toggle-desc">Print human-readable value below each barcode</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="labelShowValue" checked />
+                  <span class="slider-switch"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <span class="toggle-label">Fill Remaining Sheet Slots</span>
+                  <span class="toggle-desc">Repeat items to fill the first A4 page</span>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="labelFillSheet" />
+                  <span class="slider-switch"></span>
+                </label>
+              </div>
+
+              <div class="field-error" id="labelError" role="alert" hidden></div>
+
+              <div class="bulk-actions-row">
+                <button type="button" class="btn btn-secondary" id="labelPreviewBtn">Update Sheet Preview</button>
+                <button type="button" class="btn btn-primary" id="labelDownloadBtn">Download A4 PDF</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="preview-column">
+            <div class="card preview-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">A4 Sheet Preview</h2>
+                  <p class="card-subtitle" id="labelPreviewMeta">Configure items and click Update Sheet Preview.</p>
+                </div>
+              </div>
+              <div class="a4-preview-stage" id="a4PreviewStage">
+                <div class="a4-sheet-grid" id="a4SheetGrid"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 2D STUDIO PANEL                                           -->
+    <!-- ========================================================= -->
+    <div id="studio2DPanel" class="studio-panel" hidden>
+      <!-- 2D VIEW 1: QR Code Generator -->
+      <div id="view-2d-generator" class="studio-view active">
+        <div class="studio-grid">
+          <section class="controls-column" aria-label="QR Code Configuration">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">QR Payload Type</h2>
+                  <p class="card-subtitle">Choose structured QR data and customize appearance.</p>
+                </div>
+              </div>
+
+              <div class="standard-tabs" role="tablist" aria-label="QR Payload Types">
+                <button type="button" role="tab" class="standard-tab qr-type-tab active" data-qr-type="text" aria-selected="true">Text</button>
+                <button type="button" role="tab" class="standard-tab qr-type-tab" data-qr-type="url" aria-selected="false">Website URL</button>
+                <button type="button" role="tab" class="standard-tab qr-type-tab" data-qr-type="wifi" aria-selected="false">Wi-Fi</button>
+                <button type="button" role="tab" class="standard-tab qr-type-tab" data-qr-type="vcard" aria-selected="false">Contact</button>
+                <button type="button" role="tab" class="standard-tab qr-type-tab" data-qr-type="email" aria-selected="false">Email</button>
+                <button type="button" role="tab" class="standard-tab qr-type-tab" data-qr-type="phone" aria-selected="false">Phone</button>
+              </div>
+
+              <!-- Dynamic QR Type Forms -->
+              <div id="qrFieldsText" class="qr-type-fields">
+                <div class="field-group">
+                  <label for="qrTextInput" class="field-label">Plain Text</label>
+                  <textarea id="qrTextInput" class="text-input textarea-input" rows="3" placeholder="Enter any text...">BarCode Studio 2D QR</textarea>
+                </div>
+              </div>
+
+              <div id="qrFieldsUrl" class="qr-type-fields" hidden>
+                <div class="field-group">
+                  <label for="qrUrlInput" class="field-label">Website URL</label>
+                  <input type="url" id="qrUrlInput" class="text-input mono-input" placeholder="https://example.com" value="https://github.com/abhay-mishra18/BarCode-Studio" />
+                </div>
+              </div>
+
+              <div id="qrFieldsWifi" class="qr-type-fields" hidden>
+                <div class="color-grid">
+                  <div class="field-group">
+                    <label for="qrWifiSsid" class="field-label">Network Name (SSID)</label>
+                    <input type="text" id="qrWifiSsid" class="text-input" placeholder="StudioGuestWiFi" />
+                  </div>
+                  <div class="field-group">
+                    <label for="qrWifiEnc" class="field-label">Security</label>
+                    <select id="qrWifiEnc" class="select-input">
+                      <option value="WPA" selected>WPA / WPA2 / WPA3</option>
+                      <option value="WEP">WEP</option>
+                      <option value="nopass">Open (No Password)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label for="qrWifiPass" class="field-label">Password</label>
+                  <input type="text" id="qrWifiPass" class="text-input mono-input" placeholder="Wi-Fi password" />
+                </div>
+                <div class="toggle-row">
+                  <div>
+                    <span class="toggle-label">Hidden Network</span>
+                    <span class="toggle-desc">Mark SSID as hidden during connection</span>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="qrWifiHidden" />
+                    <span class="slider-switch"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div id="qrFieldsVcard" class="qr-type-fields" hidden>
+                <div class="color-grid">
+                  <div class="field-group">
+                    <label for="qrVcardName" class="field-label">Full Name</label>
+                    <input type="text" id="qrVcardName" class="text-input" placeholder="Abhay Mishra" />
+                  </div>
+                  <div class="field-group">
+                    <label for="qrVcardOrg" class="field-label">Organization</label>
+                    <input type="text" id="qrVcardOrg" class="text-input" placeholder="BarCode Studio" />
+                  </div>
+                </div>
+                <div class="color-grid">
+                  <div class="field-group">
+                    <label for="qrVcardPhone" class="field-label">Phone</label>
+                    <input type="tel" id="qrVcardPhone" class="text-input mono-input" placeholder="+1 555 0199" />
+                  </div>
+                  <div class="field-group">
+                    <label for="qrVcardEmail" class="field-label">Email</label>
+                    <input type="email" id="qrVcardEmail" class="text-input" placeholder="hello@example.com" />
+                  </div>
+                </div>
+              </div>
+
+              <div id="qrFieldsEmail" class="qr-type-fields" hidden>
+                <div class="field-group">
+                  <label for="qrEmailTo" class="field-label">Recipient Email</label>
+                  <input type="email" id="qrEmailTo" class="text-input" placeholder="contact@example.com" />
+                </div>
+                <div class="field-group">
+                  <label for="qrEmailSubject" class="field-label">Subject (Optional)</label>
+                  <input type="text" id="qrEmailSubject" class="text-input" placeholder="Product Inquiry" />
+                </div>
+                <div class="field-group">
+                  <label for="qrEmailBody" class="field-label">Message (Optional)</label>
+                  <textarea id="qrEmailBody" class="text-input textarea-input" rows="2" placeholder="Hello..."></textarea>
+                </div>
+              </div>
+
+              <div id="qrFieldsPhone" class="qr-type-fields" hidden>
+                <div class="field-group">
+                  <label for="qrPhoneInput" class="field-label">Phone Number</label>
+                  <input type="tel" id="qrPhoneInput" class="text-input mono-input" placeholder="+1 555 0148" />
+                </div>
+              </div>
+
+              <div class="field-error" id="qrError" role="alert" hidden></div>
+
+              <div class="primary-action-row">
+                <button type="button" class="btn btn-primary btn-full" id="qrGenerateBtn">
+                  Generate QR Code
+                </button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">QR Styling &amp; Reliability</h2>
+                  <p class="card-subtitle">Colors, error correction, quiet zone, and optional center logo.</p>
+                </div>
+                <span class="contrast-pill" id="qrContrastBadge">Contrast: 17.4:1</span>
+              </div>
+
+              <div class="color-grid">
+                <div class="field-group">
+                  <label for="qrFgHex" class="field-label">Foreground</label>
+                  <div class="color-control">
+                    <input type="color" id="qrFgPicker" value="{{ qr_defaults.foreground }}" />
+                    <input type="text" id="qrFgHex" class="text-input mono-input" value="{{ qr_defaults.foreground }}" maxlength="7" />
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label for="qrBgHex" class="field-label">Background</label>
+                  <div class="color-control">
+                    <input type="color" id="qrBgPicker" value="{{ qr_defaults.background }}" />
+                    <input type="text" id="qrBgHex" class="text-input mono-input" value="{{ qr_defaults.background }}" maxlength="7" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="sliders-grid">
+                <div class="slider-field">
+                  <div class="slider-header">
+                    <label for="qrSizeInput" class="field-label">Module Size</label>
+                    <span class="slider-value mono-text" id="qrSizeVal">{{ qr_defaults.size }} px</span>
+                  </div>
+                  <input type="range" id="qrSizeInput" min="4" max="16" step="1" value="{{ qr_defaults.size }}" />
+                </div>
+
+                <div class="slider-field">
+                  <div class="slider-header">
+                    <label for="qrBorderInput" class="field-label">Quiet Zone</label>
+                    <span class="slider-value mono-text" id="qrBorderVal">{{ qr_defaults.border }} mod</span>
+                  </div>
+                  <input type="range" id="qrBorderInput" min="1" max="10" step="1" value="{{ qr_defaults.border }}" />
+                </div>
+              </div>
+
+              <div class="color-grid">
+                <div class="field-group">
+                  <label for="qrErrorSelect" class="field-label">Error Correction</label>
+                  <select id="qrErrorSelect" class="select-input">
+                    <option value="L">Level L (7% recovery)</option>
+                    <option value="M" selected>Level M (15% recovery)</option>
+                    <option value="Q">Level Q (25% recovery)</option>
+                    <option value="H">Level H (30% recovery)</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="qrLogoInput" class="field-label">Center Logo (Optional)</label>
+                  <div class="logo-upload-row">
+                    <label class="btn btn-secondary btn-sm" for="qrLogoInput">Upload Logo</label>
+                    <input type="file" id="qrLogoInput" accept="image/png,image/jpeg,image/webp" hidden />
+                    <button type="button" class="btn btn-ghost btn-sm" id="qrClearLogoBtn" hidden>Remove</button>
+                  </div>
+                </div>
+              </div>
+              <p class="field-hint" id="qrLogoNotice" hidden>
+                Center logo active: Error correction automatically set to <strong>Level H (30%)</strong> with a safe quiet-zone plate to preserve scan reliability.
+              </p>
+            </div>
+          </section>
+
+          <section class="preview-column" aria-label="QR Code Preview">
+            <div class="card preview-card">
+              <div class="preview-header">
+                <div class="preview-meta">
+                  <span class="preview-standard" id="qrPreviewType">QR CODE · TEXT</span>
+                  <div class="preview-value-row">
+                    <code class="preview-value" id="qrPreviewSummary">BarCode Studio 2D QR</code>
+                    <button type="button" class="btn btn-ghost btn-xs" id="qrCopyPayloadBtn">Copy</button>
+                  </div>
+                </div>
+                <div class="check-digit-chip" id="qrEccBadge">ECC: M</div>
+              </div>
+
+              <div class="contrast-warning" id="qrContrastWarning" hidden>
+                Low QR contrast detected. Optical scanners require high contrast (at least 4.5:1) for reliable reads.
+              </div>
+
+              <div class="preview-stage">
+                <div class="preview-canvas qr-canvas" id="qrPreviewCanvas" aria-live="polite"></div>
+                <div class="preview-empty" id="qrPreviewEmpty" hidden>
+                  <p>Enter valid QR data to preview your code.</p>
+                </div>
+              </div>
+
+              <div class="export-bar">
+                <span class="export-label">Export QR</span>
+                <div class="export-actions">
+                  <button type="button" class="btn btn-secondary qr-export-btn" data-format="png">PNG</button>
+                  <button type="button" class="btn btn-secondary qr-export-btn" data-format="svg">SVG</button>
+                  <button type="button" class="btn btn-primary qr-export-btn" data-format="pdf">PDF</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- 2D VIEW 2: QR Code Scanner -->
+      <div id="view-2d-scanner" class="studio-view" hidden>
+        <div class="studio-grid">
+          <section class="controls-column">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">QR Code Scanner</h2>
+                  <p class="card-subtitle">Scan via device camera or upload an image file. Decoded URLs are never opened automatically.</p>
+                </div>
+              </div>
+
+              <div class="scanner-actions">
+                <button type="button" class="btn btn-primary" id="startCameraBtn">Start Camera Scan</button>
+                <button type="button" class="btn btn-secondary" id="stopCameraBtn" hidden>Stop Camera</button>
+                <label class="btn btn-secondary" for="qrScanFileInput">Upload QR Image</label>
+                <input type="file" id="qrScanFileInput" accept="image/*" hidden />
+              </div>
+
+              <div class="field-error" id="scannerError" role="alert" hidden></div>
+
+              <div class="scanner-viewport" id="scannerViewport">
+                <video id="scannerVideo" playsinline muted hidden></video>
+                <canvas id="scannerCanvas" hidden></canvas>
+                <div class="scanner-placeholder" id="scannerPlaceholder">
+                  <p>Start your camera or upload a PNG/JPG QR image to decode.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="preview-column">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Decoded Result</h2>
+                  <p class="card-subtitle">Inspect the decoded content and detected type before taking action.</p>
+                </div>
+                <span class="badge badge-neutral" id="scanTypeBadge">Waiting</span>
+              </div>
+
+              <div class="scan-result-box">
+                <pre class="scan-result-text" id="scanResultText">No QR code decoded yet.</pre>
+              </div>
+
+              <div class="export-bar">
+                <span class="export-label" id="scanSafeNote">Manual inspection mode</span>
+                <div class="export-actions">
+                  <button type="button" class="btn btn-secondary" id="copyScanResultBtn" disabled>Copy Content</button>
+                  <a href="#" class="btn btn-primary" id="openScannedUrlBtn" target="_blank" rel="noopener noreferrer" hidden>Open URL</a>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
   </main>
 
   <script id="studio-bootstrap" type="application/json">
-    {{ {"standards": standards, "defaults": defaults} | tojson }}
+    {{ {"standards": standards, "defaults": defaults, "qr_defaults": qr_defaults, "label_layouts": label_layouts} | tojson }}
   </script>
+  <script src="{{ url_for('static', filename='js/vendor/jsQR.min.js') }}"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

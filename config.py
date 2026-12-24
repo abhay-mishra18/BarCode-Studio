@@ -7,7 +7,7 @@ class Config:
     """Base Flask configuration."""
 
     SECRET_KEY = os.environ.get("BARCODE_STUDIO_SECRET", "dev-barcode-studio-key")
-    MAX_CONTENT_LENGTH = 1 * 1024 * 1024  # 1 MB max request payload
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB max request payload (CSV/logo uploads)
     JSON_SORT_KEYS = False
 
 
@@ -97,4 +97,37 @@ DEFAULT_OPTIONS = {
     "show_text": True,
     "add_checksum": False,
     "dpi": 300,             # 150, 300, 600
+}
+
+QR_DEFAULTS = {
+    "qr_type": "text",
+    "foreground": "#0F172A",
+    "background": "#FFFFFF",
+    "size": 8,              # module pixel scale (4 - 16)
+    "error": "M",           # L, M, Q, H
+    "border": 4,            # quiet zone in modules (1 - 10)
+}
+
+LABEL_LAYOUTS = {
+    "2x4": {
+        "id": "2x4",
+        "name": "2 × 4 Large Shipping (8 / sheet)",
+        "cols": 2,
+        "rows": 4,
+        "description": "90 × 62 mm labels for cartons, boxes, and warehouse pallets.",
+    },
+    "3x7": {
+        "id": "3x7",
+        "name": "3 × 7 Standard Product (21 / sheet)",
+        "cols": 3,
+        "rows": 7,
+        "description": "63.5 × 38.1 mm labels for retail SKUs and inventory shelves.",
+    },
+    "4x10": {
+        "id": "4x10",
+        "name": "4 × 10 Compact Asset Tags (40 / sheet)",
+        "cols": 4,
+        "rows": 10,
+        "description": "48 × 25 mm compact tags for equipment, folders, and parts.",
+    },
 }
