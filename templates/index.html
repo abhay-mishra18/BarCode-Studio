@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
   <title>BarCode Studio — 1D &amp; 2D Barcode Platform</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,7 +13,14 @@
   />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
 </head>
-<body>
+<body data-studio="1d">
+  <!-- Non-intrusive 3D Ambient Glass Geometry Layer -->
+  <div class="ambient-3d-scene" aria-hidden="true">
+    <div class="geo-shape geo-prism"></div>
+    <div class="geo-shape geo-ring"></div>
+    <div class="geo-shape geo-orb"></div>
+  </div>
+
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
@@ -53,6 +61,7 @@
         role="tablist"
         aria-label="Primary Studio Switcher"
         data-active="1d"
+        data-engaged="false"
       >
         <span class="capsule-indicator" aria-hidden="true"></span>
         <button
@@ -307,6 +316,9 @@
                     <button type="button" class="btn btn-ghost btn-xs" id="copyValueBtn" title="Copy encoded value">
                       Copy
                     </button>
+                  </div>
+                  <div class="field-hint" id="previewOriginalRow" hidden>
+                    Original input: <code class="mono-text" id="previewOriginalValue"></code>
                   </div>
                 </div>
                 <div class="check-digit-chip" id="checkDigitChip" hidden>
@@ -785,6 +797,7 @@
                   <h2 class="card-title">QR Code Scanner</h2>
                   <p class="card-subtitle">Scan via device camera or upload an image file. Decoded URLs are never opened automatically.</p>
                 </div>
+                <span class="badge badge-neutral scanner-state-pill" id="scannerStatePill" data-state="idle">Idle</span>
               </div>
 
               <div class="scanner-actions">
@@ -796,11 +809,19 @@
 
               <div class="field-error" id="scannerError" role="alert" hidden></div>
 
-              <div class="scanner-viewport" id="scannerViewport">
+              <div class="scanner-viewport" id="scannerViewport" data-scan-state="idle">
                 <video id="scannerVideo" playsinline muted hidden></video>
                 <canvas id="scannerCanvas" hidden></canvas>
+                <div class="scanner-reticle" aria-hidden="true">
+                  <span class="reticle-corner tl"></span>
+                  <span class="reticle-corner tr"></span>
+                  <span class="reticle-corner bl"></span>
+                  <span class="reticle-corner br"></span>
+                  <span class="scanner-beam"></span>
+                </div>
                 <div class="scanner-placeholder" id="scannerPlaceholder">
-                  <p>Start your camera or upload a PNG/JPG QR image to decode.</p>
+                  <p class="scanner-placeholder-title">Optical QR Frame Ready</p>
+                  <p class="scanner-placeholder-sub">Start your camera or upload a PNG/JPG QR image to decode.</p>
                 </div>
               </div>
             </div>

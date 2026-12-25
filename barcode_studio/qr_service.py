@@ -163,7 +163,14 @@ def _decode_logo_data_url(data_url: str | None) -> bytes | None:
 
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
+            if img.format not in {"PNG", "JPEG", "WEBP"}:
+                raise ValidationError("Logo image must be PNG, JPEG, or WebP.", field="logo")
+            width, height = img.size
+            if width > 4096 or height > 4096 or width <= 0 or height <= 0:
+                raise ValidationError("Logo image dimensions must be between 1×1 and 4096×4096 px.", field="logo")
             img.verify()
+    except ValidationError:
+        raise
     except Exception as exc:
         raise ValidationError("Uploaded logo is not a valid image.", field="logo") from exc
 

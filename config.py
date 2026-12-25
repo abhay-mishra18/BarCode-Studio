@@ -1,14 +1,107 @@
 """Application configuration and barcode standard definitions."""
 
+from collections import Counter
 import os
+import secrets
+
+WEAK_SECRET_VALUES = {
+    "",
+    "dev",
+    "secret",
+    "changeme",
+    "change-me",
+    "password",
+    "dev-barcode-studio-key",
+}
 
 
 class Config:
-    """Base Flask configuration."""
+    """Base Flask configuration with secure defaults."""
 
-    SECRET_KEY = os.environ.get("BARCODE_STUDIO_SECRET", "dev-barcode-studio-key")
+    DEBUG = False
+    TESTING = False
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB max request payload (CSV/logo uploads)
+    MAX_CSV_UPLOAD_BYTES = 2 * 1024 * 1024  # 2 MB max CSV payload
     JSON_SORT_KEYS = False
+
+    CSRF_ENABLED = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = True
+
+    TRUST_PROXY_COUNT = int(os.environ.get("BARCODE_TRUST_PROXY_COUNT", "0") or "0")
+
+    RATE_LIMIT_ENABLED = os.environ.get("BARCODE_RATE_LIMIT_ENABLED", "true").lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    RATE_LIMIT_MAX_BUCKETS = int(os.environ.get("BARCODE_RATE_LIMIT_MAX_BUCKETS", "10000") or "10000")
+    RATE_LIMIT_GENERATE = os.environ.get("BARCODE_RATE_LIMIT_GENERATE", "120/60")
+    RATE_LIMIT_QR = os.environ.get("BARCODE_RATE_LIMIT_QR", "120/60")
+    RATE_LIMIT_BULK = os.environ.get("BARCODE_RATE_LIMIT_BULK", "20/60")
+    RATE_LIMIT_LABELS = os.environ.get("BARCODE_RATE_LIMIT_LABELS", "30/60")
+
+
+class DevelopmentConfig(Config):
+    """Isolated local development configuration."""
+
+    SECRET_KEY = os.environ.get("BARCODE_STUDIO_SECRET") or secrets.token_urlsafe(32)
+    SESSION_COOKIE_SECURE = False
+
+
+class TestingConfig(DevelopmentConfig):
+    """Isolated automated testing configuration."""
+
+    TESTING = True
+
+
+class ProductionConfig(Config):
+    """Hardened production configuration requiring an explicit strong secret."""
+
+    SECRET_KEY = os.environ.get("BARCODE_STUDIO_SECRET", "")
+    SESSION_COOKIE_SECURE = True
+    PREFERRED_URL_SCHEME = "https"
+
+    @classmethod
+    def validate(cls) -> None:
+        """Validate that BARCODE_STUDIO_SECRET is set and has sufficient entropy.
+
+        Generate a suitable secret with:
+            python -c "import secrets; print(secrets.token_urlsafe(48))"
+        """
+        secret = os.environ.get("BARCODE_STUDIO_SECRET", "").strip()
+        if not secret or secret.lower() in WEAK_SECRET_VALUES or len(secret) < 32:
+            raise RuntimeError(
+                "BARCODE_STUDIO_SECRET must be set to a strong random secret "
+                "(at least 32 characters) in production."
+            )
+        counts = Counter(secret)
+        is_periodic = secret in (secret + secret)[1:-1]
+        if is_periodic or len(counts) < 10 or max(counts.values()) > len(secret) * 0.25:
+            raise RuntimeError(
+                "BARCODE_STUDIO_SECRET appears predictable or has insufficient entropy. "
+                'Generate one with: python -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
+
+
+def get_config(env_name: str | None = None) -> type[Config]:
+    """Return the configuration class for an explicitly recognized environment."""
+    raw_env = env_name if env_name is not None else os.environ.get("BARCODE_STUDIO_ENV")
+    if raw_env is None or not raw_env.strip():
+        raise RuntimeError(
+            "BARCODE_STUDIO_ENV must be explicitly set to 'development', 'testing', or 'production'."
+        )
+    target = raw_env.strip().lower()
+    if target == "production":
+        return ProductionConfig
+    if target == "development":
+        return DevelopmentConfig
+    if target == "testing":
+        return TestingConfig
+    raise RuntimeError(
+        f"Unsupported BARCODE_STUDIO_ENV '{raw_env}'. Expected 'development', 'testing', or 'production'."
+    )
 
 
 BARCODE_STANDARDS = {
@@ -114,6 +207,10 @@ LABEL_LAYOUTS = {
         "name": "2 × 4 Large Shipping (8 / sheet)",
         "cols": 2,
         "rows": 4,
+        "label_width_mm": 90.0,
+        "label_height_mm": 62.0,
+        "gap_x_mm": 4.0,
+        "gap_y_mm": 4.0,
         "description": "90 × 62 mm labels for cartons, boxes, and warehouse pallets.",
     },
     "3x7": {
@@ -121,6 +218,10 @@ LABEL_LAYOUTS = {
         "name": "3 × 7 Standard Product (21 / sheet)",
         "cols": 3,
         "rows": 7,
+        "label_width_mm": 63.5,
+        "label_height_mm": 38.1,
+        "gap_x_mm": 2.5,
+        "gap_y_mm": 1.5,
         "description": "63.5 × 38.1 mm labels for retail SKUs and inventory shelves.",
     },
     "4x10": {
@@ -128,6 +229,10 @@ LABEL_LAYOUTS = {
         "name": "4 × 10 Compact Asset Tags (40 / sheet)",
         "cols": 4,
         "rows": 10,
+        "label_width_mm": 48.0,
+        "label_height_mm": 25.0,
+        "gap_x_mm": 2.0,
+        "gap_y_mm": 2.0,
         "description": "48 × 25 mm compact tags for equipment, folders, and parts.",
     },
 }

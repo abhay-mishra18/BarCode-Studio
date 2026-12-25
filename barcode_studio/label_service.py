@@ -20,6 +20,7 @@ from config import BARCODE_STANDARDS, LABEL_LAYOUTS
 
 ALLOWED_LABEL_STANDARDS = set(BARCODE_STANDARDS.keys()) | {"qr"}
 MAX_TOTAL_LABELS = 200
+MIN_A4_MARGIN_MM = 5.0
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,89 @@ class LabelItem:
     value: str
     normalized_value: str
     title: str
+
+
+@dataclass(frozen=True)
+class LabelSheetGeometry:
+    """Exact physical A4 grid geometry in ReportLab points."""
+
+    page_w: float
+    page_h: float
+    cols: int
+    rows: int
+    cell_w: float
+    cell_h: float
+    gap_x: float
+    gap_y: float
+    margin_x: float
+    margin_y: float
+
+    def cell_rect(self, slot: int) -> tuple[float, float, float, float]:
+        """Return (x, y, width, height) in ReportLab points for a 0-indexed page slot."""
+        row_idx = slot // self.cols
+        col_idx = slot % self.cols
+        x = self.margin_x + col_idx * (self.cell_w + self.gap_x)
+        y = self.page_h - self.margin_y - (row_idx + 1) * self.cell_h - row_idx * self.gap_y
+        return x, y, self.cell_w, self.cell_h
+
+
+def compute_label_sheet_geometry(
+    layout: dict[str, Any],
+    min_margin_mm: float = MIN_A4_MARGIN_MM,
+) -> LabelSheetGeometry:
+    """Compute exact centered A4 label sheet geometry from configured physical dimensions."""
+    cols = int(layout["cols"])
+    rows = int(layout["rows"])
+    label_w_mm = float(layout["label_width_mm"])
+    label_h_mm = float(layout["label_height_mm"])
+    gap_x_mm = float(layout.get("gap_x_mm", 0.0))
+    gap_y_mm = float(layout.get("gap_y_mm", 0.0))
+
+    if cols < 1 or rows < 1 or label_w_mm <= 0 or label_h_mm <= 0 or gap_x_mm < 0 or gap_y_mm < 0:
+        raise ValidationError("Label layout dimensions must be positive.", field="layout")
+
+    page_w, page_h = A4
+    cell_w = label_w_mm * mm
+    cell_h = label_h_mm * mm
+    gap_x = gap_x_mm * mm
+    gap_y = gap_y_mm * mm
+
+    grid_w = cols * cell_w + (cols - 1) * gap_x
+    grid_h = rows * cell_h + (rows - 1) * gap_y
+
+    margin_x = (page_w - grid_w) / 2.0
+    margin_y = (page_h - grid_h) / 2.0
+    min_margin = min_margin_mm * mm
+
+    if margin_x < min_margin:
+        raise ValidationError(
+            (
+                f"Layout '{layout.get('id', '')}' width ({grid_w / mm:.2f} mm) exceeds A4 printable width "
+                f"with {min_margin_mm:.1f} mm margins."
+            ),
+            field="layout",
+        )
+    if margin_y < min_margin:
+        raise ValidationError(
+            (
+                f"Layout '{layout.get('id', '')}' height ({grid_h / mm:.2f} mm) exceeds A4 printable height "
+                f"with {min_margin_mm:.1f} mm margins."
+            ),
+            field="layout",
+        )
+
+    return LabelSheetGeometry(
+        page_w=page_w,
+        page_h=page_h,
+        cols=cols,
+        rows=rows,
+        cell_w=cell_w,
+        cell_h=cell_h,
+        gap_x=gap_x,
+        gap_y=gap_y,
+        margin_x=margin_x,
+        margin_y=margin_y,
+    )
 
 
 def validate_label_sheet_items(
@@ -107,18 +191,10 @@ def generate_label_sheet_pdf(
         fill_sheet=fill_sheet,
     )
 
-    cols = layout["cols"]
-    rows = layout["rows"]
+    geom = compute_label_sheet_geometry(layout)
+    cols = geom.cols
+    rows = geom.rows
     per_page = cols * rows
-
-    page_w, page_h = A4
-    margin_x = 12 * mm
-    margin_y = 14 * mm
-    gap_x = 4 * mm
-    gap_y = 4 * mm
-
-    cell_w = (page_w - 2 * margin_x - (cols - 1) * gap_x) / cols
-    cell_h = (page_h - 2 * margin_y - (rows - 1) * gap_y) / rows
 
     # Cache rendered barcode images for identical (standard, normalized_value)
     image_cache: dict[tuple[str, str], tuple[bytes, int, int]] = {}
@@ -151,11 +227,7 @@ def generate_label_sheet_pdf(
         if idx > 0 and slot == 0:
             pdf.showPage()
 
-        row_idx = slot // cols
-        col_idx = slot % cols
-
-        x = margin_x + col_idx * (cell_w + gap_x)
-        y = page_h - margin_y - (row_idx + 1) * cell_h - row_idx * gap_y
+        x, y, cell_w, cell_h = geom.cell_rect(slot)
 
         if show_cut_guides:
             pdf.setStrokeColor(colors.HexColor("#CBD5E1"))

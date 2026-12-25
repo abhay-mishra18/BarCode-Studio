@@ -9,6 +9,8 @@ from typing import Any
 from config import BARCODE_STANDARDS, DEFAULT_OPTIONS
 
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+CODE39_CHARSET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%"
+CODE39_VALUE_MAP = {ch: idx for idx, ch in enumerate(CODE39_CHARSET)}
 CODE39_ALLOWED_RE = re.compile(r"^[0-9A-Z\-. $/+%]+$")
 
 
@@ -39,6 +41,24 @@ class ValidatedBarcodeRequest:
     show_text: bool
     add_checksum: bool
     dpi: int
+    checksum_enabled: bool = False
+    checksum_char: str | None = None
+    encoded_data: str = ""
+
+
+def compute_code39_checksum(data: str) -> str:
+    """Compute the standard Code 39 Modulo-43 checksum character."""
+    if not data:
+        raise ValidationError("Please enter data to encode in Code 39.", field="data")
+    total = 0
+    for ch in data:
+        if ch not in CODE39_VALUE_MAP:
+            raise ValidationError(
+                "Code 39 only allows uppercase A–Z, digits 0–9, space, and - . $ / + %.",
+                field="data",
+            )
+        total += CODE39_VALUE_MAP[ch]
+    return CODE39_CHARSET[total % 43]
 
 
 def compute_gs1_check_digit(digits: str) -> str:
@@ -233,6 +253,15 @@ def validate_request_payload(payload: dict[str, Any]) -> ValidatedBarcodeRequest
     add_checksum = _parse_bool(payload.get("add_checksum"), DEFAULT_OPTIONS["add_checksum"])
     dpi = _parse_int(payload.get("dpi"), "dpi", 150, 600, DEFAULT_OPTIONS["dpi"])
 
+    if standard == "code39" and add_checksum:
+        checksum_enabled = True
+        checksum_char = compute_code39_checksum(normalized_data)
+        encoded_data = normalized_data + checksum_char
+    else:
+        checksum_enabled = False
+        checksum_char = None
+        encoded_data = normalized_data
+
     return ValidatedBarcodeRequest(
         standard=standard,
         raw_data=raw_data,
@@ -248,4 +277,7 @@ def validate_request_payload(payload: dict[str, Any]) -> ValidatedBarcodeRequest
         show_text=show_text,
         add_checksum=add_checksum,
         dpi=dpi,
+        checksum_enabled=checksum_enabled,
+        checksum_char=checksum_char,
+        encoded_data=encoded_data,
     )

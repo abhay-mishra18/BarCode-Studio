@@ -5,7 +5,7 @@ from __future__ import annotations
 import io
 import re
 
-from flask import Blueprint, jsonify, render_template, request, send_file
+from flask import Blueprint, current_app, jsonify, render_template, request, send_file
 
 from barcode_studio.bulk_service import (
     build_bulk_zip,
@@ -23,6 +23,7 @@ from barcode_studio.qr_service import (
     qr_contrast_ratio,
     validate_qr_request,
 )
+from barcode_studio.security import get_csrf_token, rate_limit
 from barcode_studio.validators import (
     ValidationError,
     contrast_ratio,
@@ -51,6 +52,7 @@ def index():
         defaults=DEFAULT_OPTIONS,
         qr_defaults=QR_DEFAULTS,
         label_layouts=LABEL_LAYOUTS,
+        csrf_token=get_csrf_token(),
     )
 
 
@@ -66,6 +68,7 @@ def list_standards():
 
 
 @bp.post("/api/generate")
+@rate_limit("RATE_LIMIT_GENERATE", "120/60")
 def api_generate():
     """Validate 1D input, generate SVG preview, and return barcode metadata."""
     payload = request.get_json(silent=True)
@@ -91,7 +94,10 @@ def api_generate():
         "gs1_notice": meta["gs1_notice"],
         "raw_data": req.raw_data,
         "normalized_data": req.normalized_data,
+        "encoded_data": req.encoded_data,
         "check_digit": req.check_digit,
+        "checksum_enabled": req.checksum_enabled,
+        "checksum_char": req.checksum_char,
         "svg": svg_markup,
         "contrast_ratio": ratio,
         "low_contrast_warning": ratio < 4.5,
@@ -99,6 +105,7 @@ def api_generate():
 
 
 @bp.post("/api/download")
+@rate_limit("RATE_LIMIT_GENERATE", "120/60")
 def api_download():
     """Generate and stream a PNG, SVG, or PDF 1D barcode file."""
     payload = request.get_json(silent=True)
@@ -156,6 +163,7 @@ def api_download():
 
 
 @bp.post("/api/qr/generate")
+@rate_limit("RATE_LIMIT_QR", "120/60")
 def api_qr_generate():
     """Validate QR payload and return SVG preview and metadata."""
     payload = request.get_json(silent=True)
@@ -184,6 +192,7 @@ def api_qr_generate():
 
 
 @bp.post("/api/qr/download")
+@rate_limit("RATE_LIMIT_QR", "120/60")
 def api_qr_download():
     """Generate and stream a PNG, SVG, or PDF QR code file."""
     payload = request.get_json(silent=True)
@@ -237,13 +246,32 @@ def api_qr_download():
 # --- Bulk CSV Generator Endpoints ---
 
 
+def _validate_csv_text_limits(csv_text: str):
+    """Enforce consistent UTF-8 byte-size and null-byte limits before CSV parsing."""
+    max_csv_bytes = int(current_app.config.get("MAX_CSV_UPLOAD_BYTES", 2 * 1024 * 1024))
+    if len(csv_text.encode("utf-8")) > max_csv_bytes:
+        return jsonify({"error": "CSV payload exceeds the 2 MB limit.", "field": "csv"}), 413
+    if "\x00" in csv_text:
+        return jsonify({"error": "CSV payload contains invalid characters.", "field": "csv"}), 400
+    return None
+
+
 @bp.post("/api/bulk/parse")
+@rate_limit("RATE_LIMIT_BULK", "20/60")
 def api_bulk_parse():
     """Parse uploaded CSV file or CSV text and return detected columns and row count."""
+    max_csv_bytes = int(current_app.config.get("MAX_CSV_UPLOAD_BYTES", 2 * 1024 * 1024))
     csv_text = ""
     if "file" in request.files:
         uploaded = request.files["file"]
-        raw_bytes = uploaded.read()
+        filename = (uploaded.filename or "").lower()
+        if filename and not filename.endswith(".csv"):
+            return jsonify({"error": "Only .csv files are supported for bulk upload.", "field": "csv"}), 400
+        raw_bytes = uploaded.read(max_csv_bytes + 1)
+        if len(raw_bytes) > max_csv_bytes:
+            return jsonify({"error": "CSV file exceeds the 2 MB upload limit.", "field": "csv"}), 413
+        if b"\x00" in raw_bytes:
+            return jsonify({"error": "CSV file contains invalid binary data.", "field": "csv"}), 400
         try:
             csv_text = raw_bytes.decode("utf-8-sig")
         except UnicodeDecodeError:
@@ -251,6 +279,9 @@ def api_bulk_parse():
     else:
         payload = request.get_json(silent=True) or {}
         csv_text = str(payload.get("csv_text", ""))
+        limit_err = _validate_csv_text_limits(csv_text)
+        if limit_err is not None:
+            return limit_err
 
     try:
         headers, rows = parse_csv_columns_and_rows(csv_text)
@@ -265,6 +296,7 @@ def api_bulk_parse():
 
 
 @bp.post("/api/bulk/validate")
+@rate_limit("RATE_LIMIT_BULK", "20/60")
 def api_bulk_validate():
     """Validate every record in the selected CSV column against the chosen standard."""
     payload = request.get_json(silent=True)
@@ -272,6 +304,9 @@ def api_bulk_validate():
         return jsonify({"error": "Invalid JSON request body.", "field": "payload"}), 400
 
     csv_text = str(payload.get("csv_text", ""))
+    limit_err = _validate_csv_text_limits(csv_text)
+    if limit_err is not None:
+        return limit_err
     column = str(payload.get("column", "")).strip()
     standard = str(payload.get("standard", "code128")).strip().lower()
 
@@ -304,6 +339,7 @@ def api_bulk_validate():
 
 
 @bp.post("/api/bulk/download")
+@rate_limit("RATE_LIMIT_BULK", "20/60")
 def api_bulk_download():
     """Generate all valid barcodes from CSV and return a ZIP archive."""
     payload = request.get_json(silent=True)
@@ -311,6 +347,9 @@ def api_bulk_download():
         return jsonify({"error": "Invalid JSON request body.", "field": "payload"}), 400
 
     csv_text = str(payload.get("csv_text", ""))
+    limit_err = _validate_csv_text_limits(csv_text)
+    if limit_err is not None:
+        return limit_err
     column = str(payload.get("column", "")).strip()
     standard = str(payload.get("standard", "code128")).strip().lower()
     export_format = str(payload.get("format", "png")).strip().lower()
@@ -339,6 +378,7 @@ def api_bulk_download():
 
 
 @bp.post("/api/labels/preview")
+@rate_limit("RATE_LIMIT_LABELS", "30/60")
 def api_labels_preview():
     """Validate label sheet items and return grid + SVG previews for the A4 sheet."""
     payload = request.get_json(silent=True)
@@ -393,6 +433,7 @@ def api_labels_preview():
 
 
 @bp.post("/api/labels/download")
+@rate_limit("RATE_LIMIT_LABELS", "30/60")
 def api_labels_download():
     """Generate and stream an A4 printable PDF label sheet."""
     payload = request.get_json(silent=True)

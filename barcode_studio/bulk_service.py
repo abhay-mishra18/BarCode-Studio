@@ -37,26 +37,29 @@ def parse_csv_columns_and_rows(csv_text: str) -> tuple[list[str], list[dict[str,
     if not cleaned.strip():
         raise ValidationError("The uploaded CSV file is empty.", field="csv")
 
-    reader = csv.DictReader(io.StringIO(cleaned))
-    if not reader.fieldnames:
-        raise ValidationError("CSV file must include a header row with column names.", field="csv")
-
-    headers = [h.strip() for h in reader.fieldnames if h and h.strip()]
-    if not headers:
-        raise ValidationError("No valid column headers found in CSV.", field="csv")
-
     rows: list[dict[str, str]] = []
-    for idx, row in enumerate(reader):
-        if idx >= MAX_BULK_ROWS:
-            raise ValidationError(
-                f"CSV exceeds the maximum limit of {MAX_BULK_ROWS} rows per batch.",
-                field="csv",
-            )
-        normalized_row = {
-            (k.strip() if k else ""): (v if v is not None else "")
-            for k, v in row.items()
-        }
-        rows.append(normalized_row)
+    try:
+        reader = csv.DictReader(io.StringIO(cleaned), strict=True)
+        if not reader.fieldnames:
+            raise ValidationError("CSV file must include a header row with column names.", field="csv")
+
+        headers = [h.strip() for h in reader.fieldnames if h and h.strip()]
+        if not headers:
+            raise ValidationError("No valid column headers found in CSV.", field="csv")
+
+        for idx, row in enumerate(reader):
+            if idx >= MAX_BULK_ROWS:
+                raise ValidationError(
+                    f"CSV exceeds the maximum limit of {MAX_BULK_ROWS} rows per batch.",
+                    field="csv",
+                )
+            normalized_row = {
+                (k.strip() if k else ""): (v if v is not None else "")
+                for k, v in row.items()
+            }
+            rows.append(normalized_row)
+    except csv.Error as exc:
+        raise ValidationError("Malformed CSV format.", field="csv") from exc
 
     if not rows:
         raise ValidationError("CSV contains headers but no data rows.", field="csv")

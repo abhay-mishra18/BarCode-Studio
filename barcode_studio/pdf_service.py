@@ -57,11 +57,18 @@ def generate_pdf(png_bytes: bytes, width_px: int, height_px: int, req: Validated
     y_cursor -= 7 * mm
     pdf.setFillColor(colors.HexColor("#334155"))
     pdf.setFont("Helvetica", 10.5)
-    pdf.drawString(margin, y_cursor, f"Encoded Value: {req.normalized_data}")
-
-    if req.check_digit is not None:
+    if req.checksum_enabled and req.checksum_char is not None:
+        pdf.drawString(margin, y_cursor, f"Original Input: {req.normalized_data}")
         y_cursor -= 5.5 * mm
-        pdf.drawString(margin, y_cursor, f"Verified Check Digit: {req.check_digit}")
+        pdf.drawString(margin, y_cursor, f"Encoded Value: {req.encoded_data}")
+        y_cursor -= 5.5 * mm
+        pdf.drawString(margin, y_cursor, f"Modulo-43 Checksum: {req.checksum_char}")
+    else:
+        pdf.drawString(margin, y_cursor, f"Encoded Value: {req.normalized_data}")
+
+        if req.check_digit is not None:
+            y_cursor -= 5.5 * mm
+            pdf.drawString(margin, y_cursor, f"Verified Check Digit: {req.check_digit}")
 
     y_cursor -= 5.5 * mm
     pdf.setFillColor(colors.HexColor("#64748B"))

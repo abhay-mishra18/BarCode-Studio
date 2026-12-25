@@ -12,6 +12,19 @@
   const STUDIO_SESSION_KEY = "barcode_studio_active_studio_v1";
   const VIEW_SESSION_KEY = "barcode_studio_active_view_v1";
   const MAX_HISTORY = 15;
+  const CSRF_TOKEN =
+    document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+
+  function postJSON(url, bodyObj) {
+    return fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": CSRF_TOKEN,
+      },
+      body: JSON.stringify(bodyObj),
+    });
+  }
 
   const state = {
     activeStudio: "1d",
@@ -28,6 +41,8 @@
 
     cameraStream: null,
     cameraRaf: null,
+    cameraStarting: false,
+    cameraStartupSeq: 0,
 
     bulkCsvText: "",
   };
@@ -45,9 +60,7 @@
   const subnavPills = Array.from(document.querySelectorAll(".subnav-pill"));
 
   function setStatus(text, isBusy = false) {
-    liveStatusPill.innerHTML = `<span class="status-dot" style="background:${
-      isBusy ? "#f59e0b" : "#10b981"
-    }"></span>${text}`;
+    liveStatusPill.innerHTML = `<span class="status-dot${isBusy ? " busy" : ""}"></span>${text}`;
   }
 
   function triggerBlobDownload(blob, fallbackName, response) {
@@ -64,10 +77,19 @@
     URL.revokeObjectURL(url);
   }
 
-  function switchStudio(studio, { persist = true } = {}) {
+  function switchStudio(studio, { persist = true, engage = true } = {}) {
     const target = studio === "2d" ? "2d" : "1d";
     state.activeStudio = target;
+    document.body.dataset.studio = target;
     studioCapsule.dataset.active = target;
+    if (engage) {
+      studioCapsule.dataset.engaged = "true";
+      studioCapsule.classList.add("is-sliding");
+      clearTimeout(state.capsuleSlideTimer);
+      state.capsuleSlideTimer = setTimeout(() => {
+        studioCapsule.classList.remove("is-sliding");
+      }, 360);
+    }
 
     capsuleHalves.forEach((btn) => {
       const isActive = btn.dataset.studio === target;
@@ -185,6 +207,8 @@
 
     previewStandardName: document.getElementById("previewStandardName"),
     previewNormalizedValue: document.getElementById("previewNormalizedValue"),
+    previewOriginalRow: document.getElementById("previewOriginalRow"),
+    previewOriginalValue: document.getElementById("previewOriginalValue"),
     copyValueBtn: document.getElementById("copyValueBtn"),
     checkDigitChip: document.getElementById("checkDigitChip"),
     checkDigitValue: document.getElementById("checkDigitValue"),
@@ -266,11 +290,7 @@
     setStatus("Generating...", true);
 
     try {
-      const response = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const response = await postJSON("/api/generate", payload);
 
       const result = await response.json();
       if (!response.ok) {
@@ -282,13 +302,21 @@
       state.lastValidResult = { payload, result };
 
       dom1D.previewStandardName.textContent = result.standard_name;
-      dom1D.previewNormalizedValue.textContent = result.normalized_data;
+      dom1D.previewNormalizedValue.textContent = result.encoded_data || result.normalized_data;
 
-      if (result.check_digit !== null && result.check_digit !== undefined) {
-        dom1D.checkDigitValue.textContent = result.check_digit;
+      if (result.checksum_enabled && result.checksum_char) {
+        dom1D.previewOriginalValue.textContent = result.normalized_data;
+        dom1D.previewOriginalRow.hidden = false;
+        dom1D.checkDigitChip.innerHTML = `Modulo-43: <strong>${result.checksum_char}</strong>`;
         dom1D.checkDigitChip.hidden = false;
       } else {
-        dom1D.checkDigitChip.hidden = true;
+        dom1D.previewOriginalRow.hidden = true;
+        if (result.check_digit !== null && result.check_digit !== undefined) {
+          dom1D.checkDigitChip.innerHTML = `Check Digit: <strong>${result.check_digit}</strong>`;
+          dom1D.checkDigitChip.hidden = false;
+        } else {
+          dom1D.checkDigitChip.hidden = true;
+        }
       }
 
       dom1D.contrastBadge.textContent = `Contrast: ${result.contrast_ratio}:1`;
@@ -297,6 +325,9 @@
 
       dom1D.previewCanvas.innerHTML = result.svg;
       dom1D.previewCanvas.hidden = false;
+      dom1D.previewCanvas.classList.remove("preview-reveal");
+      void dom1D.previewCanvas.offsetWidth;
+      dom1D.previewCanvas.classList.add("preview-reveal");
       dom1D.previewEmpty.hidden = true;
       dom1D.exportBtns.forEach((btn) => (btn.disabled = false));
       setStatus("Ready", false);
@@ -323,11 +354,7 @@
 
     try {
       const payload = { ...get1DPayload(), format };
-      const response = await fetch("/api/download", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const response = await postJSON("/api/download", payload);
 
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
@@ -678,11 +705,7 @@
     const run = async () => {
       setStatus("Generating QR...", true);
       try {
-        const res = await fetch("/api/qr/generate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(getQRPayload()),
-        });
+        const res = await postJSON("/api/qr/generate", getQRPayload());
         const data = await res.json();
         if (!res.ok) {
           showQRError(data.error || "Invalid QR input.");
@@ -700,6 +723,9 @@
 
         domQR.previewCanvas.innerHTML = data.svg;
         domQR.previewCanvas.hidden = false;
+        domQR.previewCanvas.classList.remove("preview-reveal");
+        void domQR.previewCanvas.offsetWidth;
+        domQR.previewCanvas.classList.add("preview-reveal");
         domQR.previewEmpty.hidden = true;
         domQR.exportBtns.forEach((b) => (b.disabled = false));
         setStatus("Ready", false);
@@ -819,11 +845,7 @@
       btn.textContent = "Exporting...";
       setStatus(`Exporting QR ${fmt.toUpperCase()}...`, true);
       try {
-        const res = await fetch("/api/qr/download", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...getQRPayload(), format: fmt }),
-        });
+        const res = await postJSON("/api/qr/download", { ...getQRPayload(), format: fmt });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           showQRError(err.error || "QR export failed.");
@@ -851,6 +873,8 @@
     errorBox: document.getElementById("scannerError"),
     video: document.getElementById("scannerVideo"),
     canvas: document.getElementById("scannerCanvas"),
+    viewport: document.getElementById("scannerViewport"),
+    statePill: document.getElementById("scannerStatePill"),
     placeholder: document.getElementById("scannerPlaceholder"),
     typeBadge: document.getElementById("scanTypeBadge"),
     resultText: document.getElementById("scanResultText"),
@@ -868,6 +892,16 @@
     return { label: "Plain Text", isUrl: false };
   }
 
+  function setScannerState(nextState, label) {
+    if (domScan.viewport) {
+      domScan.viewport.dataset.scanState = nextState;
+    }
+    if (domScan.statePill) {
+      domScan.statePill.dataset.state = nextState;
+      domScan.statePill.textContent = label;
+    }
+  }
+
   function displayScanResult(decodedText) {
     const info = classifyDecodedQR(decodedText);
     domScan.typeBadge.textContent = info.label;
@@ -881,27 +915,50 @@
     } else {
       domScan.openUrlBtn.hidden = true;
     }
+    setScannerState("detected", "Detected");
     setStatus("QR Decoded", false);
   }
 
-  function stopCameraScanner() {
+  function detachTrackEndedListeners(stream) {
+    if (!stream) return;
+    stream.getTracks().forEach((track) => {
+      if (track._bcsEndedHandler) {
+        track.removeEventListener("ended", track._bcsEndedHandler);
+        delete track._bcsEndedHandler;
+      }
+    });
+  }
+
+  function stopCameraScanner({ preserveDetected = false, nextState = "idle", stateLabel = "Idle" } = {}) {
+    state.cameraStartupSeq += 1;
+    state.cameraStarting = false;
     if (state.cameraRaf) {
       cancelAnimationFrame(state.cameraRaf);
       state.cameraRaf = null;
     }
-    if (state.cameraStream) {
-      state.cameraStream.getTracks().forEach((track) => track.stop());
-      state.cameraStream = null;
+    const activeStream = state.cameraStream;
+    state.cameraStream = null;
+    if (activeStream) {
+      detachTrackEndedListeners(activeStream);
+      activeStream.getTracks().forEach((track) => track.stop());
     }
     domScan.video.hidden = true;
     domScan.video.srcObject = null;
     domScan.placeholder.hidden = false;
     domScan.startBtn.hidden = false;
+    domScan.startBtn.disabled = false;
     domScan.stopBtn.hidden = true;
+    if (!preserveDetected) {
+      setScannerState(nextState, stateLabel);
+    }
   }
 
   function scanVideoFrame() {
-    if (!state.cameraStream || domScan.video.readyState !== domScan.video.HAVE_ENOUGH_DATA) {
+    if (!state.cameraStream) {
+      state.cameraRaf = null;
+      return;
+    }
+    if (domScan.video.readyState !== domScan.video.HAVE_ENOUGH_DATA) {
       state.cameraRaf = requestAnimationFrame(scanVideoFrame);
       return;
     }
@@ -916,51 +973,121 @@
       const code = window.jsQR(imageData.data, w, h, { inversionAttempts: "dontInvert" });
       if (code && code.data) {
         displayScanResult(code.data);
-        stopCameraScanner();
+        stopCameraScanner({ preserveDetected: true });
         return;
       }
     }
-    state.cameraRaf = requestAnimationFrame(scanVideoFrame);
+    if (state.cameraStream) {
+      state.cameraRaf = requestAnimationFrame(scanVideoFrame);
+    }
   }
 
   domScan.startBtn.addEventListener("click", async () => {
+    if (state.cameraStarting) return;
+
     domScan.errorBox.hidden = true;
     const isLocalhost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
     if (!window.isSecureContext && !isLocalhost) {
       domScan.errorBox.textContent =
         "Camera access requires HTTPS or localhost. You can still upload a QR image file below.";
       domScan.errorBox.hidden = false;
+      setScannerState("error", "Camera Unavailable");
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
       domScan.errorBox.textContent =
         "Camera API is not supported in this browser. Please upload a QR image file instead.";
       domScan.errorBox.hidden = false;
+      setScannerState("error", "Camera Unavailable");
       return;
     }
+
+    stopCameraScanner();
+    state.cameraStarting = true;
+    const startupToken = ++state.cameraStartupSeq;
+    domScan.startBtn.disabled = true;
+    domScan.stopBtn.hidden = false;
+    setScannerState("starting", "Starting Camera");
+
+    let acquiredStream = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      acquiredStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "environment" },
       });
-      state.cameraStream = stream;
-      domScan.video.srcObject = stream;
+
+      if (startupToken !== state.cameraStartupSeq) {
+        acquiredStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      if (state.cameraStream) {
+        const prev = state.cameraStream;
+        state.cameraStream = null;
+        detachTrackEndedListeners(prev);
+        prev.getTracks().forEach((track) => track.stop());
+      }
+      state.cameraStream = acquiredStream;
+
+      const handleExternalTrackEnd = () => {
+        if (state.cameraStream !== acquiredStream) return;
+        stopCameraScanner({ nextState: "error", stateLabel: "Camera Unavailable" });
+        domScan.errorBox.textContent =
+          "Camera feed ended unexpectedly. Restart the camera or upload a QR image.";
+        domScan.errorBox.hidden = false;
+        setStatus("Camera Ended", false);
+      };
+
+      acquiredStream.getVideoTracks().forEach((track) => {
+        track._bcsEndedHandler = handleExternalTrackEnd;
+        track.addEventListener("ended", handleExternalTrackEnd, { once: true });
+      });
+
+      domScan.video.srcObject = acquiredStream;
       await domScan.video.play();
+
+      if (startupToken !== state.cameraStartupSeq) {
+        detachTrackEndedListeners(acquiredStream);
+        acquiredStream.getTracks().forEach((track) => track.stop());
+        if (state.cameraStream === acquiredStream) {
+          state.cameraStream = null;
+        }
+        if (domScan.video.srcObject === acquiredStream) {
+          domScan.video.srcObject = null;
+        }
+        return;
+      }
+
+      state.cameraStarting = false;
+      domScan.startBtn.disabled = false;
       domScan.placeholder.hidden = true;
       domScan.video.hidden = false;
       domScan.startBtn.hidden = true;
       domScan.stopBtn.hidden = false;
+      setScannerState("scanning", "Scanning");
       setStatus("Camera Scanning...", true);
       scanVideoFrame();
     } catch (err) {
+      if (acquiredStream && state.cameraStream !== acquiredStream) {
+        detachTrackEndedListeners(acquiredStream);
+        acquiredStream.getTracks().forEach((track) => track.stop());
+      }
+      if (startupToken !== state.cameraStartupSeq) {
+        return;
+      }
+      stopCameraScanner({ nextState: "error", stateLabel: "Camera Unavailable" });
       domScan.errorBox.textContent =
         err?.name === "NotAllowedError"
           ? "Camera permission was denied. Allow camera access in browser settings or upload a QR image."
           : "Unable to access device camera. Try uploading a QR image instead.";
       domScan.errorBox.hidden = false;
+      setStatus("Camera Unavailable", false);
     }
   });
 
-  domScan.stopBtn.addEventListener("click", stopCameraScanner);
+  domScan.stopBtn.addEventListener("click", () => {
+    stopCameraScanner();
+    setStatus("Ready", false);
+  });
 
   domScan.fileInput.addEventListener("change", (e) => {
     const file = e.target.files?.[0];
@@ -1030,13 +1157,13 @@
       if (file) {
         const fd = new FormData();
         fd.append("file", file);
-        res = await fetch("/api/bulk/parse", { method: "POST", body: fd });
-      } else {
         res = await fetch("/api/bulk/parse", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ csv_text: csvText }),
+          headers: { "X-CSRF-Token": CSRF_TOKEN },
+          body: fd,
         });
+      } else {
+        res = await postJSON("/api/bulk/parse", { csv_text: csvText });
       }
       const data = await res.json();
       if (!res.ok) {
@@ -1068,14 +1195,10 @@
     if (!state.bulkCsvText) return;
     domBulk.errorBox.hidden = true;
     try {
-      const res = await fetch("/api/bulk/validate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          csv_text: state.bulkCsvText,
-          column: domBulk.colSelect.value,
-          standard: domBulk.stdSelect.value,
-        }),
+      const res = await postJSON("/api/bulk/validate", {
+        csv_text: state.bulkCsvText,
+        column: domBulk.colSelect.value,
+        standard: domBulk.stdSelect.value,
       });
       const data = await res.json();
       if (!res.ok) {
@@ -1152,15 +1275,11 @@
     domBulk.downloadBtn.textContent = "Building ZIP...";
     setStatus("Building ZIP...", true);
     try {
-      const res = await fetch("/api/bulk/download", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          csv_text: state.bulkCsvText,
-          column: domBulk.colSelect.value,
-          standard: domBulk.stdSelect.value,
-          format: domBulk.fmtSelect.value,
-        }),
+      const res = await postJSON("/api/bulk/download", {
+        csv_text: state.bulkCsvText,
+        column: domBulk.colSelect.value,
+        standard: domBulk.stdSelect.value,
+        format: domBulk.fmtSelect.value,
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -1236,11 +1355,7 @@
     domLabels.errorBox.hidden = true;
     const payload = collectLabelPayload();
     try {
-      const res = await fetch("/api/labels/preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const res = await postJSON("/api/labels/preview", payload);
       const data = await res.json();
       if (!res.ok) {
         domLabels.errorBox.textContent = data.error || "Invalid label sheet configuration.";
@@ -1300,11 +1415,7 @@
     domLabels.downloadBtn.textContent = "Building PDF...";
     setStatus("Building A4 PDF...", true);
     try {
-      const res = await fetch("/api/labels/download", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(collectLabelPayload()),
-      });
+      const res = await postJSON("/api/labels/download", collectLabelPayload());
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         domLabels.errorBox.textContent = err.error || "Failed to generate A4 PDF.";
@@ -1339,11 +1450,50 @@
   try {
     const savedStudio = sessionStorage.getItem(STUDIO_SESSION_KEY);
     if (savedStudio === "2d" || savedStudio === "1d") {
-      switchStudio(savedStudio, { persist: false });
+      switchStudio(savedStudio, { persist: false, engage: true });
     }
     const savedView = sessionStorage.getItem(VIEW_SESSION_KEY);
     if (savedView) {
       switchSubView(savedView, { persist: false });
     }
   } catch (_e) {}
+
+  // Subtle cursor-responsive glass spotlight on cards & 3D ambient parallax
+  if (window.matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) {
+    document.querySelectorAll(".card").forEach((card) => {
+      card.addEventListener("pointermove", (e) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty("--mouse-x", `${e.clientX - rect.left}px`);
+        card.style.setProperty("--mouse-y", `${e.clientY - rect.top}px`);
+      });
+    });
+
+    const ambientScene = document.querySelector(".ambient-3d-scene");
+    if (ambientScene) {
+      let parallaxRaf = null;
+      let targetX = 0;
+      let targetY = 0;
+
+      const onPointerMove = (e) => {
+        targetX = (e.clientX / window.innerWidth - 0.5) * 2;
+        targetY = (e.clientY / window.innerHeight - 0.5) * 2;
+        if (parallaxRaf === null) {
+          parallaxRaf = requestAnimationFrame(() => {
+            ambientScene.style.setProperty("--px", targetX.toFixed(3));
+            ambientScene.style.setProperty("--py", targetY.toFixed(3));
+            parallaxRaf = null;
+          });
+        }
+      };
+
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      window.addEventListener("pagehide", () => {
+        window.removeEventListener("pointermove", onPointerMove);
+        if (parallaxRaf !== null) {
+          cancelAnimationFrame(parallaxRaf);
+          parallaxRaf = null;
+        }
+      });
+    }
+  }
 })();
