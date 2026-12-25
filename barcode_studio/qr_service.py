@@ -238,7 +238,7 @@ def validate_qr_request(payload: dict[str, Any]) -> ValidatedQRRequest:
 
 def generate_qr_png(req: ValidatedQRRequest) -> tuple[bytes, int, int]:
     """Generate a high-clarity QR PNG, optionally compositing a safe center logo."""
-    qr = segno.make(req.payload_text, error=req.error, boost_error=False)
+    qr = segno.make(req.payload_text, error=req.error, boost_error=False, micro=False)
     raw_buf = io.BytesIO()
     qr.save(
         raw_buf,
@@ -277,7 +277,7 @@ def generate_qr_png(req: ValidatedQRRequest) -> tuple[bytes, int, int]:
 
 def generate_qr_svg(req: ValidatedQRRequest) -> str:
     """Generate a clean UTF-8 SVG string for the QR code."""
-    qr = segno.make(req.payload_text, error=req.error, boost_error=False)
+    qr = segno.make(req.payload_text, error=req.error, boost_error=False, micro=False)
     svg_buf = io.BytesIO()
     qr.save(
         svg_buf,

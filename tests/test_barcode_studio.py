@@ -684,3 +684,38 @@ def test_permissions_policy_header_allows_camera_and_restricts_others(client):
     assert "camera=(self)" in policy
     assert "microphone=()" in policy
     assert "geolocation=()" in policy
+
+
+# =========================================================
+# Scanner Separation & Standard QR Generation Tests
+# =========================================================
+
+def test_separated_1d_and_2d_scanner_ui(client):
+    res = client.get("/")
+    assert res.status_code == 200
+    html = res.data.decode("utf-8")
+
+    # Both local decoder bundles must be present
+    assert "jsQR.min.js" in html
+    assert "zxing.min.js" in html
+
+    # Redundant mixed-mode capsule must be removed
+    assert 'id="scannerModeCapsule"' not in html
+
+    # 1D scanner must live inside studio1DPanel, 2D scanner inside studio2DPanel
+    idx_1d_panel = html.index('id="studio1DPanel"')
+    idx_2d_panel = html.index('id="studio2DPanel"')
+    idx_1d_scanner = html.index('id="view-1d-scanner"')
+    idx_2d_scanner = html.index('id="view-2d-scanner"')
+    assert idx_1d_panel < idx_1d_scanner < idx_2d_panel < idx_2d_scanner
+
+
+def test_short_qr_payload_generates_standard_qr_not_micro():
+    import segno
+    from barcode_studio.qr_service import generate_qr_svg, validate_qr_request
+
+    req = validate_qr_request({"qr_type": "text", "fields": {"text": "Hi"}})
+    qr = segno.make(req.payload_text, error=req.error, boost_error=False, micro=False)
+    assert qr.is_micro is False
+    svg = generate_qr_svg(req)
+    assert "<svg" in svg

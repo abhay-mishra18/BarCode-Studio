@@ -106,13 +106,16 @@
       <!-- Contextual Sub-Navigation -->
       <div class="subnav-row" id="subnav1D" role="tablist" aria-label="1D Studio Tools">
         <button type="button" role="tab" class="subnav-pill active" data-view="1d-single" aria-selected="true">
-          Single Barcode
+          1D Barcode Generator
         </button>
         <button type="button" role="tab" class="subnav-pill" data-view="1d-bulk" aria-selected="false">
           Bulk CSV Generator
         </button>
         <button type="button" role="tab" class="subnav-pill" data-view="1d-labels" aria-selected="false">
           Printable Label Sheet
+        </button>
+        <button type="button" role="tab" class="subnav-pill" data-view="1d-scanner" aria-selected="false">
+          1D Barcode Scanner
         </button>
       </div>
 
@@ -554,6 +557,71 @@
           </section>
         </div>
       </div>
+
+      <!-- 1D VIEW 4: Dedicated 1D Barcode Scanner -->
+      <div id="view-1d-scanner" class="studio-view" hidden>
+        <div class="studio-grid">
+          <section class="controls-column">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">1D Barcode Scanner</h2>
+                  <p class="card-subtitle">Scan Code 128, Code 39, EAN-13, UPC-A or ITF by camera or image upload. Images stay on your device.</p>
+                </div>
+                <span class="badge badge-neutral scanner-state-pill" id="scanner1DStatePill" data-state="idle">Idle</span>
+              </div>
+
+              <div class="scanner-actions">
+                <button type="button" class="btn btn-primary" id="start1DCameraBtn">Start Camera Scan</button>
+                <button type="button" class="btn btn-secondary" id="stop1DCameraBtn" hidden>Stop Camera</button>
+                <label class="btn btn-secondary" for="scan1DFileInput">Upload Barcode Image</label>
+                <input type="file" id="scan1DFileInput" accept="image/png,image/jpeg,image/webp" hidden />
+              </div>
+
+              <div class="field-error" id="scanner1DError" role="alert" hidden></div>
+
+              <div class="scanner-viewport" id="scanner1DViewport" data-scan-state="idle" data-scan-mode="1d">
+                <video id="scanner1DVideo" playsinline muted hidden></video>
+                <canvas id="scanner1DCanvas" hidden></canvas>
+                <div class="scanner-reticle" aria-hidden="true">
+                  <span class="reticle-corner tl"></span>
+                  <span class="reticle-corner tr"></span>
+                  <span class="reticle-corner bl"></span>
+                  <span class="reticle-corner br"></span>
+                  <span class="scanner-beam"></span>
+                </div>
+                <div class="scanner-placeholder" id="scanner1DPlaceholder">
+                  <p class="scanner-placeholder-title">Barcode Frame Ready</p>
+                  <p class="scanner-placeholder-sub">Start your camera or upload a PNG, JPG or WEBP barcode image.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="preview-column">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Decoded Barcode</h2>
+                  <p class="card-subtitle">Inspect the decoded value and detected 1D format.</p>
+                </div>
+                <span class="badge badge-neutral" id="scan1DTypeBadge">Waiting</span>
+              </div>
+
+              <div class="scan-result-box">
+                <pre class="scan-result-text" id="scan1DResultText">No barcode decoded yet.</pre>
+              </div>
+
+              <div class="export-bar">
+                <span class="export-label" id="scan1DSafeNote">Manual inspection mode</span>
+                <div class="export-actions">
+                  <button type="button" class="btn btn-secondary" id="copy1DScanResultBtn" disabled>Copy Content</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
 
     <!-- ========================================================= -->
@@ -804,12 +872,12 @@
                 <button type="button" class="btn btn-primary" id="startCameraBtn">Start Camera Scan</button>
                 <button type="button" class="btn btn-secondary" id="stopCameraBtn" hidden>Stop Camera</button>
                 <label class="btn btn-secondary" for="qrScanFileInput">Upload QR Image</label>
-                <input type="file" id="qrScanFileInput" accept="image/*" hidden />
+                <input type="file" id="qrScanFileInput" accept="image/png,image/jpeg,image/webp" hidden />
               </div>
 
               <div class="field-error" id="scannerError" role="alert" hidden></div>
 
-              <div class="scanner-viewport" id="scannerViewport" data-scan-state="idle">
+              <div class="scanner-viewport" id="scannerViewport" data-scan-state="idle" data-scan-mode="qr">
                 <video id="scannerVideo" playsinline muted hidden></video>
                 <canvas id="scannerCanvas" hidden></canvas>
                 <div class="scanner-reticle" aria-hidden="true">
@@ -821,7 +889,7 @@
                 </div>
                 <div class="scanner-placeholder" id="scannerPlaceholder">
                   <p class="scanner-placeholder-title">Optical QR Frame Ready</p>
-                  <p class="scanner-placeholder-sub">Start your camera or upload a PNG/JPG QR image to decode.</p>
+                  <p class="scanner-placeholder-sub">Start your camera or upload a PNG, JPG or WEBP QR image to decode.</p>
                 </div>
               </div>
             </div>
@@ -859,6 +927,7 @@
     {{ {"standards": standards, "defaults": defaults, "qr_defaults": qr_defaults, "label_layouts": label_layouts} | tojson }}
   </script>
   <script src="{{ url_for('static', filename='js/vendor/jsQR.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/vendor/zxing.min.js') }}"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

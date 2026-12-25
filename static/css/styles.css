@@ -1317,6 +1317,33 @@ input[type="range"] {
   transition: border-color 240ms ease, box-shadow 240ms ease;
 }
 
+.scanner-viewport[data-scan-mode="1d"] {
+  border-color: rgba(36, 207, 166, 0.28);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(36, 207, 166, 0.1), transparent 72%),
+    var(--bg-stage);
+  box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.55), 0 0 26px rgba(36, 207, 166, 0.08);
+}
+
+.scanner-viewport[data-scan-mode="1d"][data-scan-state="scanning"] {
+  border-color: rgba(36, 207, 166, 0.65);
+  box-shadow: inset 0 0 28px rgba(36, 207, 166, 0.15), 0 0 32px rgba(36, 207, 166, 0.22);
+}
+
+.scanner-viewport[data-scan-mode="1d"] .reticle-corner {
+  border-color: rgba(110, 231, 183, 0.68);
+}
+
+.scanner-viewport[data-scan-mode="1d"][data-scan-state="scanning"] .reticle-corner {
+  border-color: var(--emerald);
+  filter: drop-shadow(0 0 8px rgba(36, 207, 166, 0.65));
+}
+
+.scanner-viewport[data-scan-mode="1d"] .scanner-beam {
+  background: linear-gradient(90deg, transparent, #24cfa6 25%, #6ee7b7 50%, #24cfa6 75%, transparent);
+  box-shadow: 0 0 14px rgba(36, 207, 166, 0.85);
+}
+
 .scanner-viewport[data-scan-state="scanning"] {
   border-color: rgba(139, 92, 246, 0.65);
   box-shadow: inset 0 0 28px rgba(139, 92, 246, 0.16), 0 0 32px rgba(139, 92, 246, 0.24);
